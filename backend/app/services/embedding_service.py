@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models.architecture import ArchitectureDecisionRecord, ArchitectureMilestone
+from app.models.codebase import CodeChunk
 from app.models.commit import Commit
 from app.models.embedding import CodeEmbedding
 from app.services.llm_service import LLMCallError, LLMNotConfiguredError, LLMService
@@ -83,8 +84,9 @@ class EmbeddingService:
         commits: List[Commit],
         milestones: List[ArchitectureMilestone],
         adrs: List[ArchitectureDecisionRecord],
+        code_chunks: Optional[List[CodeChunk]] = None,
     ) -> int:
-        """Build and store embeddings with content-hash deduplication."""
+        """Build and store embeddings with content-hash deduplication across source code chunks and Git history."""
         existing_hashes = set(
             db.scalars(
                 select(CodeEmbedding.content_hash).where(CodeEmbedding.repository_id == repository_id)
@@ -92,6 +94,39 @@ class EmbeddingService:
         )
 
         candidates: List[Dict[str, Any]] = []
+
+        for ch in (code_chunks or []):
+            text = (
+                f"Source Code [{ch.language} | {ch.symbol_type}] {ch.file_path} "
+                f"(L{ch.start_line}-L{ch.end_line}) Symbol: {ch.symbol_name}\n"
+                f"Module: {ch.module_name} | Signature: {ch.signature}\n"
+                f"Imports: {', '.join((ch.imports_json or [])[:12])}\n"
+                f"Calls: {', '.join((ch.calls_json or [])[:15])}\n"
+                + (f"Docstring: {ch.docstring[:400]}\n" if ch.docstring else "")
+                + f"Code:\n{ch.content[:2600]}"
+            )
+            chash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            if chash not in existing_hashes:
+                existing_hashes.add(chash)
+                candidates.append(
+                    {
+                        "commit_id": None,
+                        "code_chunk_id": ch.id,
+                        "source_type": "code_chunk",
+                        "source_ref_id": f"{ch.file_path}:{ch.start_line}-{ch.end_line}",
+                        "content_hash": chash,
+                        "content_text": text,
+                        "metadata_json": {
+                            "file_path": ch.file_path,
+                            "start_line": ch.start_line,
+                            "end_line": ch.end_line,
+                            "symbol_name": ch.symbol_name,
+                            "symbol_type": ch.symbol_type,
+                            "language": ch.language,
+                            "module_name": ch.module_name,
+                        },
+                    }
+                )
 
         for c in commits:
             files_str = ", ".join(cf.file_path for cf in c.changed_files[:15])
@@ -190,7 +225,8 @@ class EmbeddingService:
                 db.add(
                     CodeEmbedding(
                         repository_id=repository_id,
-                        commit_id=item["commit_id"],
+                        commit_id=item.get("commit_id"),
+                        code_chunk_id=item.get("code_chunk_id"),
                         source_type=item["source_type"],
                         source_ref_id=item["source_ref_id"],
                         content_hash=item["content_hash"],
@@ -211,6 +247,7 @@ class EmbeddingService:
         repository_id: str,
         query: str,
         top_k: int = 8,
+        source_types: Optional[List[str]] = None,
     ) -> List[Tuple[CodeEmbedding, float]]:
         """
         Retrieve top-k CodeEmbedding records using native pgvector cosine distance on PostgreSQL
@@ -222,18 +259,19 @@ class EmbeddingService:
         dialect = db.bind.dialect.name if db.bind else "sqlite"
         if dialect == "postgresql":
             dist_expr = CodeEmbedding.embedding.cosine_distance(query_vec)
-            rows = db.execute(
-                select(CodeEmbedding, (1.0 - dist_expr).label("similarity"))
-                .where(CodeEmbedding.repository_id == repository_id)
-                .order_by(dist_expr)
-                .limit(top_k)
-            ).all()
+            stmt = select(CodeEmbedding, (1.0 - dist_expr).label("similarity")).where(
+                CodeEmbedding.repository_id == repository_id
+            )
+            if source_types:
+                stmt = stmt.where(CodeEmbedding.source_type.in_(source_types))
+            rows = db.execute(stmt.order_by(dist_expr).limit(top_k)).all()
             return [(row[0], float(row[1] or 0.0)) for row in rows]
 
         # SQLite / generic fallback
-        all_rows = db.scalars(
-            select(CodeEmbedding).where(CodeEmbedding.repository_id == repository_id)
-        ).all()
+        stmt = select(CodeEmbedding).where(CodeEmbedding.repository_id == repository_id)
+        if source_types:
+            stmt = stmt.where(CodeEmbedding.source_type.in_(source_types))
+        all_rows = db.scalars(stmt).all()
         scored = [(row, _cosine_similarity(query_vec, row.embedding)) for row in all_rows]
         scored.sort(key=lambda pair: pair[1], reverse=True)
         return scored[:top_k]

@@ -13,6 +13,8 @@ import { ArchitectureExplorerPage } from "@/pages/ArchitectureExplorerPage";
 import { AiChatPage } from "@/pages/AiChatPage";
 import { AdrsPage } from "@/pages/AdrsPage";
 import { ComparePage } from "@/pages/ComparePage";
+import { CodeExplorerPage } from "@/pages/CodeExplorerPage";
+import { EvolutionStoryPage } from "@/pages/EvolutionStoryPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 
 const queryClient = new QueryClient({
@@ -68,6 +70,22 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <RepositoryOverviewPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/repos/:id/code"
+              element={
+                <ProtectedRoute>
+                  <CodeExplorerPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/repos/:id/story"
+              element={
+                <ProtectedRoute>
+                  <EvolutionStoryPage />
                 </ProtectedRoute>
               }
             />

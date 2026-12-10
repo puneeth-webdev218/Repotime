@@ -13,6 +13,15 @@ class ChatCitation(BaseModel):
     relevance: str = ""
 
 
+class CodeReference(BaseModel):
+    file_path: str
+    start_line: int = 1
+    end_line: int = 1
+    symbol_name: Optional[str] = None
+    reason: str = ""
+    snippet: str = ""
+
+
 class ChatAskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=2000)
     session_id: Optional[str] = None
@@ -25,7 +34,13 @@ class ChatMessageResponse(BaseModel):
     content: str
     confidence: Optional[str] = None
     evidence_quality: Optional[str] = None
+    question_type: Optional[str] = None
     citations: List[ChatCitation] = Field(default_factory=list)
+    code_references: List[CodeReference] = Field(default_factory=list)
+    execution_flow: List[str] = Field(default_factory=list)
+    retrieved_files: List[str] = Field(default_factory=list)
+    follow_up_questions: List[str] = Field(default_factory=list)
+    related_symbols: List[str] = Field(default_factory=list)
     missing_evidence: List[str] = Field(default_factory=list)
     created_at: datetime
 

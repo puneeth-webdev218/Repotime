@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import analytics, architecture, auth, chatbot, commits, repositories, timeline
+from app.api import analytics, architecture, auth, chatbot, codebase, commits, repositories, timeline
 from app.config import get_settings
 from app.database import init_db
 from app.utils.logging_config import configure_logging
@@ -47,6 +47,7 @@ app.include_router(commits.router)
 app.include_router(timeline.router)
 app.include_router(architecture.router)
 app.include_router(chatbot.router)
+app.include_router(codebase.router)
 app.include_router(analytics.router)
 
 

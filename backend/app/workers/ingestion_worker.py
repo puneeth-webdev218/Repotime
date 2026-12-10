@@ -11,12 +11,16 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models.architecture import ArchitectureDecisionRecord, ArchitectureMilestone
+from app.models.codebase import CodeChunk
 from app.models.commit import ChangedFile, Commit
 from app.models.repository import Repository, RepositoryProcessingJob
 from app.models.user import User
 from app.services.architecture_analyzer import ArchitectureAnalyzer
 from app.services.auth_service import get_user_github_token, get_user_llm_config
+from app.services.code_graph_service import CodeGraphService
+from app.services.codebase_analyzer import CodebaseAnalyzer
 from app.services.commit_analyzer import CommitAnalyzer
+from app.services.commit_relationship_service import CommitRelationshipService
 from app.services.embedding_service import EmbeddingService
 from app.services.git_service import GitService
 from app.services.github_service import GitHubService
@@ -94,23 +98,27 @@ async def run_repository_ingestion_job(
                 db.add(repo)
                 db.commit()
 
-        # Clone & extract inside isolated temporary directory
+        # Clone, extract Git history, and scan working-tree source code inside isolated workspace
+        codebase_analyzer = CodebaseAnalyzer()
+
         def _clone_and_extract():
             with git_service.cloned_workspace(repo.source_type, repo.source_url, github_token=github_token) as work_dir:
-                return git_service.extract_history(
+                history = git_service.extract_history(
                     work_dir,
                     branch=repo.default_branch if repo.source_type != "local" else None,
                     max_commits=max_commits,
                 )
+                code_scan = codebase_analyzer.scan_directory(work_dir)
+                return history, code_scan
 
-        extracted = await asyncio.to_thread(_clone_and_extract)
+        extracted, code_scan = await asyncio.to_thread(_clone_and_extract)
         total_extracted = len(extracted.commits)
         _update_job(
             db,
             job,
             status="extracting",
             progress=25,
-            step=f"Extracted {total_extracted} commits; storing history in database...",
+            step=f"Extracted {total_extracted} commits and {len(code_scan['files'])} source files; storing in database...",
             total_commits=total_extracted,
         )
 
@@ -214,6 +222,18 @@ async def run_repository_ingestion_job(
         db.add(repo)
         db.commit()
 
+        # Persist source code files, AST chunks, endpoints, DB models & build code graph
+        _update_job(
+            db,
+            job,
+            status="indexing_code",
+            progress=35,
+            step="Parsing source code AST, API endpoints, database models, and call graph...",
+        )
+        codebase_analyzer.persist_scan(db, repo, code_scan, force_reanalyze=force_reanalyze)
+        code_graph_service = CodeGraphService()
+        code_graph_service.build_graph_and_flows(db, repo)
+
         # Commit analysis
         _update_job(
             db,
@@ -237,24 +257,27 @@ async def run_repository_ingestion_job(
         )
         repo.analysis_mode = analysis_mode
 
-        # Architecture detection & ADRs
+        # Architecture detection, cross-commit links, ADRs, and Evolution Story
         _update_job(
             db,
             job,
             status="detecting_architecture",
             progress=70,
-            step="Detecting architectural milestones, snapshots, and ADRs...",
+            step="Detecting architectural milestones, commit links, evolution story, and ADRs...",
         )
         arch_analyzer = ArchitectureAnalyzer(llm_service)
         await arch_analyzer.analyze_architecture(db, repo, all_commits)
 
-        # Embeddings
+        commit_rel_service = CommitRelationshipService(llm_service)
+        commit_rel_service.detect_commit_relationships(db, repo, all_commits)
+
+        # Embeddings (Code chunks + Commits + Milestones + ADRs)
         _update_job(
             db,
             job,
             status="embedding",
             progress=85,
-            step="Generating semantic embeddings for RAG retrieval...",
+            step="Generating semantic embeddings for source code chunks and Git history...",
         )
         milestones = list(
             db.scalars(
@@ -263,6 +286,8 @@ async def run_repository_ingestion_job(
                 .order_by(ArchitectureMilestone.sequence_order)
             ).all()
         )
+        await commit_rel_service.generate_evolution_story(db, repo, all_commits, milestones)
+
         adrs = list(
             db.scalars(
                 select(ArchitectureDecisionRecord)
@@ -270,8 +295,13 @@ async def run_repository_ingestion_job(
                 .order_by(ArchitectureDecisionRecord.adr_number)
             ).all()
         )
+        all_chunks = list(
+            db.scalars(
+                select(CodeChunk).where(CodeChunk.repository_id == repo.id)
+            ).all()
+        )
         embedder = EmbeddingService(llm_service)
-        await embedder.index_repository(db, repo.id, all_commits, milestones, adrs)
+        await embedder.index_repository(db, repo.id, all_commits, milestones, adrs, code_chunks=all_chunks)
 
         # Repository Health Summary
         await _generate_health_summary(db, repo, all_commits, milestones, llm_service)

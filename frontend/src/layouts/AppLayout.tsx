@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
+  BookOpen,
   Bot,
   Clock,
+  Code2,
   FileText,
   GitBranch,
   GitCompare,
@@ -32,7 +34,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const repoNav = repoId
     ? [
         { to: `/repos/${repoId}`, label: "Overview & Analytics", icon: Activity, end: true },
-        { to: `/repos/${repoId}/timeline`, label: "Codebase Timeline", icon: History },
+        { to: `/repos/${repoId}/code`, label: "Code Explorer", icon: Code2 },
+        { to: `/repos/${repoId}/story`, label: "Evolution Story", icon: BookOpen },
+        { to: `/repos/${repoId}/timeline`, label: "Commit Timeline", icon: History },
         { to: `/repos/${repoId}/architecture`, label: "Architecture Graph", icon: Network },
         { to: `/repos/${repoId}/chat`, label: "RepoTime AI Chat", icon: Bot },
         { to: `/repos/${repoId}/adrs`, label: "Decision Records (ADR)", icon: FileText },

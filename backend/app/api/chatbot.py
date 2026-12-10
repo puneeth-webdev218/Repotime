@@ -17,6 +17,7 @@ from app.schemas.chat import (
     ChatMessageResponse,
     ChatSessionDetailResponse,
     ChatSessionResponse,
+    CodeReference,
 )
 from app.services.auth_service import get_user_llm_config, require_repository_access
 from app.services.llm_service import LLMService
@@ -36,6 +37,18 @@ def _to_message_response(m: ChatMessage) -> ChatMessageResponse:
         for c in (m.citations_json or [])
         if c.get("commit_hash")
     ]
+    code_refs = [
+        CodeReference(
+            file_path=str(r.get("file_path") or ""),
+            start_line=int(r.get("start_line") or 1),
+            end_line=int(r.get("end_line") or 1),
+            symbol_name=r.get("symbol_name"),
+            reason=str(r.get("reason") or ""),
+            snippet=str(r.get("snippet") or ""),
+        )
+        for r in (m.code_references_json or [])
+        if r.get("file_path")
+    ]
     return ChatMessageResponse(
         id=m.id,
         session_id=m.session_id,
@@ -43,7 +56,13 @@ def _to_message_response(m: ChatMessage) -> ChatMessageResponse:
         content=m.content,
         confidence=m.confidence,
         evidence_quality=m.evidence_quality,
+        question_type=m.question_type,
         citations=citations,
+        code_references=code_refs,
+        execution_flow=m.execution_flow_json or [],
+        retrieved_files=m.retrieved_files_json or [],
+        follow_up_questions=m.follow_up_questions_json or [],
+        related_symbols=m.related_symbols_json or [],
         missing_evidence=m.missing_evidence_json or [],
         created_at=m.created_at,
     )

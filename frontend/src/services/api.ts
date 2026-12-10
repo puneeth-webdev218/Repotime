@@ -8,11 +8,19 @@ import type {
   ChatMessage,
   ChatSession,
   ChatSessionDetail,
+  CodeDatabaseModel,
+  CodeEndpoint,
+  CodeOverview,
+  CodeRelationship,
   CommitComparison,
   CommitDetail,
+  CommitRelationship,
+  EvolutionStage,
   PaginatedCommits,
   ProcessingJob,
   Repository,
+  RepositoryFileDetail,
+  RepositoryFileSummary,
   TimelineData,
   User,
 } from "@/types";
@@ -180,4 +188,21 @@ export const api = {
     request<CommitComparison>(
       `/api/repositories/${id}/compare?base=${encodeURIComponent(base)}&target=${encodeURIComponent(target)}`
     ),
+
+  // Source Code Intelligence & Evolution Story
+  getCodeOverview: (id: string) => request<CodeOverview>(`/api/repositories/${id}/code/overview`),
+  listCodeFiles: (id: string, search?: string) =>
+    request<RepositoryFileSummary[]>(
+      `/api/repositories/${id}/code/files${search ? `?search=${encodeURIComponent(search)}` : ""}`
+    ),
+  getCodeFileDetail: (id: string, path: string) =>
+    request<RepositoryFileDetail>(
+      `/api/repositories/${id}/code/files/content?path=${encodeURIComponent(path)}`
+    ),
+  listCodeEndpoints: (id: string) => request<CodeEndpoint[]>(`/api/repositories/${id}/code/endpoints`),
+  listCodeModels: (id: string) => request<CodeDatabaseModel[]>(`/api/repositories/${id}/code/models`),
+  listCodeRelationships: (id: string) => request<CodeRelationship[]>(`/api/repositories/${id}/code/relationships`),
+  getEvolutionStory: (id: string) => request<EvolutionStage[]>(`/api/repositories/${id}/evolution-story`),
+  getCommitRelationships: (id: string) =>
+    request<CommitRelationship[]>(`/api/repositories/${id}/commit-relationships`),
 };

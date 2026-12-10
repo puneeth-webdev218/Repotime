@@ -50,6 +50,17 @@ export interface Repository {
   total_commits: number;
   total_contributors: number;
   total_files_touched: number;
+  detected_frameworks: string[];
+  total_source_files: number;
+  total_code_chunks: number;
+  total_endpoints: number;
+  total_db_models: number;
+  execution_flows: Array<{
+    name: string;
+    handler: string;
+    auth_required: boolean;
+    steps: Array<{ stage: string; symbol: string; file_path: string; line?: number; verification: string }>;
+  }>;
   architecture_narrative: string;
   health_summary: string;
   health_observations: string[];
@@ -226,6 +237,15 @@ export interface ChatCitation {
   relevance: string;
 }
 
+export interface CodeReference {
+  file_path: string;
+  start_line: number;
+  end_line: number;
+  symbol_name?: string | null;
+  reason: string;
+  snippet: string;
+}
+
 export interface ChatMessage {
   id: string;
   session_id: string;
@@ -233,9 +253,127 @@ export interface ChatMessage {
   content: string;
   confidence?: string | null;
   evidence_quality?: string | null;
+  question_type?: string | null;
   citations: ChatCitation[];
+  code_references: CodeReference[];
+  execution_flow: string[];
+  retrieved_files: string[];
+  follow_up_questions: string[];
+  related_symbols: string[];
   missing_evidence: string[];
   created_at: string;
+}
+
+export interface RepositoryFileSummary {
+  id: string;
+  file_path: string;
+  language: string;
+  module_name: string;
+  role: string;
+  line_count: number;
+  imports: string[];
+  env_vars: string[];
+  dependencies: string[];
+}
+
+export interface CodeChunk {
+  id: string;
+  file_path: string;
+  language: string;
+  module_name: string;
+  class_name?: string | null;
+  symbol_name: string;
+  symbol_type: string;
+  start_line: number;
+  end_line: number;
+  signature: string;
+  docstring: string;
+  calls: string[];
+  content: string;
+}
+
+export interface RepositoryFileDetail extends RepositoryFileSummary {
+  content_text: string;
+  chunks: CodeChunk[];
+}
+
+export interface CodeEndpoint {
+  id: string;
+  method: string;
+  path: string;
+  handler_name: string;
+  file_path: string;
+  start_line: number;
+  end_line: number;
+  router_name: string;
+  auth_required: boolean;
+  dependencies: string[];
+  service_calls: string[];
+  model_accesses: string[];
+}
+
+export interface CodeDatabaseModel {
+  id: string;
+  model_name: string;
+  table_name: string;
+  orm_framework: string;
+  file_path: string;
+  start_line: number;
+  end_line: number;
+  fields: Array<{ name: string; type?: string; foreign_key?: string }>;
+  relationships: Array<{ field: string; target: string }>;
+}
+
+export interface CodeRelationship {
+  id: string;
+  source_type: string;
+  source_name: string;
+  source_file: string;
+  target_type: string;
+  target_name: string;
+  target_file: string;
+  relationship_type: string;
+  verification_status: string;
+  line_number?: number | null;
+}
+
+export interface CodeOverview {
+  repository_id: string;
+  primary_language?: string | null;
+  detected_frameworks: string[];
+  languages: Array<{ language: string; count: number }>;
+  roles: Array<{ role: string; count: number }>;
+  modules: string[];
+  total_source_files: number;
+  total_code_chunks: number;
+  total_endpoints: number;
+  total_db_models: number;
+  total_relationships: number;
+  execution_flows: Repository["execution_flows"];
+}
+
+export interface EvolutionStage {
+  id: string;
+  stage_number: number;
+  title: string;
+  summary: string;
+  technical_implications: string;
+  motivation_type: string;
+  motivation: string;
+  supporting_commits: string[];
+  relevant_files: string[];
+  confidence: string;
+}
+
+export interface CommitRelationship {
+  id: string;
+  source_commit_hash: string;
+  target_commit_hash: string;
+  relationship_type: string;
+  shared_files: string[];
+  shared_signals: string[];
+  confidence: string;
+  evidence: string;
 }
 
 export interface ChatSession {

@@ -44,7 +44,13 @@ class ChatMessage(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     confidence: Mapped[str | None] = mapped_column(String(20), nullable=True)
     evidence_quality: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    question_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     citations_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    code_references_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    execution_flow_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    retrieved_files_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    follow_up_questions_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    related_symbols_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     missing_evidence_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

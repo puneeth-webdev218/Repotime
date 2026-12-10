@@ -1,7 +1,7 @@
 """Repository, ingestion job, and status schemas."""
 
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -52,6 +52,12 @@ class RepositoryResponse(BaseModel):
     total_commits: int
     total_contributors: int
     total_files_touched: int
+    detected_frameworks: List[str] = Field(default_factory=list)
+    total_source_files: int = 0
+    total_code_chunks: int = 0
+    total_endpoints: int = 0
+    total_db_models: int = 0
+    execution_flows: List[Dict[str, Any]] = Field(default_factory=list)
     architecture_narrative: str
     health_summary: str
     health_observations: List[str] = Field(default_factory=list)

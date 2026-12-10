@@ -62,8 +62,9 @@ class CodeEmbedding(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     repository_id: Mapped[str] = mapped_column(String(36), ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False)
     commit_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("commits.id", ondelete="CASCADE"), nullable=True)
+    code_chunk_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("code_chunks.id", ondelete="CASCADE"), nullable=True)
 
-    source_type: Mapped[str] = mapped_column(String(40), nullable=False)  # commit, milestone, adr, file_summary
+    source_type: Mapped[str] = mapped_column(String(40), nullable=False)  # code_chunk, commit, milestone, adr, file_summary
     source_ref_id: Mapped[str] = mapped_column(String(100), nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     content_text: Mapped[str] = mapped_column(Text, nullable=False)

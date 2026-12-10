@@ -53,6 +53,12 @@ class Repository(Base):
     total_commits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_contributors: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_files_touched: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    detected_frameworks_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    total_source_files: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_code_chunks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_endpoints: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_db_models: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    execution_flows_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     architecture_narrative: Mapped[str] = mapped_column(Text, default="", nullable=False)
     health_summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
     health_observations_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
@@ -72,6 +78,13 @@ class Repository(Base):
     embeddings = relationship("CodeEmbedding", back_populates="repository", cascade="all, delete-orphan")
     chat_sessions = relationship("ChatSession", back_populates="repository", cascade="all, delete-orphan")
     jobs = relationship("RepositoryProcessingJob", back_populates="repository", cascade="all, delete-orphan")
+    source_files = relationship("RepositoryFile", back_populates="repository", cascade="all, delete-orphan")
+    code_chunks = relationship("CodeChunk", back_populates="repository", cascade="all, delete-orphan")
+    code_endpoints = relationship("CodeEndpoint", back_populates="repository", cascade="all, delete-orphan")
+    code_db_models = relationship("CodeDatabaseModel", back_populates="repository", cascade="all, delete-orphan")
+    code_relationships = relationship("CodeRelationship", back_populates="repository", cascade="all, delete-orphan")
+    commit_relationships = relationship("CommitRelationship", back_populates="repository", cascade="all, delete-orphan")
+    evolution_stages = relationship("EvolutionStage", back_populates="repository", cascade="all, delete-orphan")
 
 
 class RepositoryAccess(Base):

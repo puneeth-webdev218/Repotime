@@ -69,25 +69,38 @@ Rules:
       }}
 """
 
-RAG_QA_PROMPT = """Answer the user's question about the repository's history and architecture using ONLY the retrieved historical evidence below.
+RAG_QA_PROMPT = """Answer the user's question about this repository using ONLY the retrieved source code implementation, relationship graph, execution flows, and Git history below.
 
 User question:
 {question}
 
+Question routing category:
+{question_type}
+
 Conversation history:
 {chat_history}
 
-Retrieved repository evidence (commits, architectural milestones, ADRs, and repository statistics):
+Retrieved codebase & historical evidence:
 <UNTRUSTED_REPOSITORY_DATA>
 {retrieved_context}
 </UNTRUSTED_REPOSITORY_DATA>
 
+Rules:
+- Base implementation answers on the ACTUAL retrieved source code, endpoints, database models, and relationships, NOT assumptions about generic framework defaults.
+- Clearly distinguish facts directly observed in the source code from architectural interpretations or Git history inferences.
+- Never invent file paths, line numbers, symbol names, or commit hashes. Cite only exact paths, lines, and hashes present in the retrieved evidence.
+- If the retrieved evidence does not contain enough information, state what is missing.
+
 Return strictly valid JSON with keys:
-- "answer": clear, accurate explanation grounded in the retrieved evidence. Explicitly state when motivations are inferred vs documented in commit messages, and explicitly state what evidence is missing if the history does not confirm something.
+- "answer": clear, technical explanation grounded in the retrieved source code and/or Git history.
 - "confidence": "high" | "medium" | "low"
 - "evidence_quality": "documented" | "inferred" | "insufficient"
-- "citations": array of objects {{"commit_hash": str, "file_path": str | null, "date": str | null, "relevance": str}} containing ONLY exact hashes, dates, and paths present in the retrieved evidence.
-- "missing_evidence": array of strings describing any gaps in the available history.
+- "code_references": array of objects {{"file_path": str, "start_line": int, "end_line": int, "symbol_name": str | null, "reason": str}}
+- "citations": array of objects {{"commit_hash": str, "file_path": str | null, "date": str | null, "relevance": str}}
+- "execution_flow": array of concise step strings tracing the runtime flow if applicable (else empty array)
+- "related_symbols": array of relevant function/class/endpoint names
+- "follow_up_questions": array of 2-3 useful follow-up questions specific to this codebase
+- "missing_evidence": array of strings describing any gaps in available evidence.
 """
 
 ANALYTICS_SUMMARY_PROMPT = """Based strictly on the verified repository statistics and architectural milestones below, write a concise repository health and evolution summary.

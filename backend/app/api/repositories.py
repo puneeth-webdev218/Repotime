@@ -69,6 +69,12 @@ def _to_repo_response(db: Session, repo: Repository) -> RepositoryResponse:
         total_commits=repo.total_commits,
         total_contributors=repo.total_contributors,
         total_files_touched=repo.total_files_touched,
+        detected_frameworks=repo.detected_frameworks_json or [],
+        total_source_files=repo.total_source_files,
+        total_code_chunks=repo.total_code_chunks,
+        total_endpoints=repo.total_endpoints,
+        total_db_models=repo.total_db_models,
+        execution_flows=repo.execution_flows_json or [],
         architecture_narrative=repo.architecture_narrative,
         health_summary=repo.health_summary,
         health_observations=repo.health_observations_json or [],
@@ -222,7 +228,7 @@ def trigger_analysis(
         .where(
             RepositoryProcessingJob.repository_id == repo.id,
             RepositoryProcessingJob.status.in_(
-                ["queued", "cloning", "extracting", "analyzing_commits", "detecting_architecture", "embedding"]
+                ["queued", "cloning", "extracting", "indexing_code", "analyzing_commits", "detecting_architecture", "embedding"]
             ),
         )
         .order_by(desc(RepositoryProcessingJob.created_at))

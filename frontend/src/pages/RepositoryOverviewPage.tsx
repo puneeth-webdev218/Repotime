@@ -2,7 +2,9 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  BookOpen,
   Bot,
+  Code2,
   FileCode2,
   FileText,
   GitBranch,
@@ -77,9 +79,28 @@ export function RepositoryOverviewPage() {
                 </div>
                 <p className="font-mono text-xs text-slate-400">{repo.source_url}</p>
                 {repo.description && <p className="max-w-3xl text-sm text-slate-300">{repo.description}</p>}
+                {repo.detected_frameworks.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {repo.detected_frameworks.map((fw) => (
+                      <Badge key={fw} variant="cyan">
+                        {fw}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">
+                <Link to={`/repos/${repo.id}/code`}>
+                  <Button size="sm" variant="secondary">
+                    <Code2 className="h-3.5 w-3.5" /> Code Explorer
+                  </Button>
+                </Link>
+                <Link to={`/repos/${repo.id}/story`}>
+                  <Button size="sm" variant="secondary">
+                    <BookOpen className="h-3.5 w-3.5" /> Evolution Story
+                  </Button>
+                </Link>
                 <Link to={`/repos/${repo.id}/timeline`}>
                   <Button size="sm" variant="secondary">
                     <History className="h-3.5 w-3.5" /> Timeline
