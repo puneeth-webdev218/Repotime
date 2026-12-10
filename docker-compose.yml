@@ -1,0 +1,57 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: repotime-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-repotime}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-repotime}
+      POSTGRES_DB: ${POSTGRES_DB:-repotime}
+    ports:
+      - "5432:5432"
+    volumes:
+      - repotime_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-repotime} -d ${POSTGRES_DB:-repotime}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: repotime-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-repotime}:${POSTGRES_PASSWORD:-repotime}@db:5432/${POSTGRES_DB:-repotime}
+      SECRET_KEY: ${SECRET_KEY:-change-this-to-a-strong-random-64-char-secret-key}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-004}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-768}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI:-http://localhost:5173/auth/github/callback}
+      BACKEND_CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost
+      ALLOW_LOCAL_REPO_PATHS: "false"
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: repotime-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  repotime_pgdata:
